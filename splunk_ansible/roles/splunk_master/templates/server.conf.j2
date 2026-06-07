@@ -1,0 +1,41 @@
+# =============================================================================
+# Configuration server.conf pour Cluster Master
+# Splunk {{ splunk_version }}
+# =============================================================================
+
+[general]
+serverName = {{ ansible_hostname | default('splunk-master-01') }}
+
+[shclustering]
+# Configuration pour Search Head Clustering (si besoin futur)
+pass4SymmKey = {{ splunk_cluster_pass4SymmKey }}
+
+# Rôle du serveur
+shcRole = master
+
+[license]
+# Groupe de licence
+master_uri = https://{{ splunk_master_ip }}:8089
+
+# Configuration réseau
+[httpServer]
+port = {{ splunk_management_port }}
+
+[admin]
+port = {{ splunk_management_port }}
+
+# Configuration SSL
+[sslConfig]
+enableSplunkdSSL = true
+sslPassword = {{ splunk_admin_password }}
+
+# Timeouts
+[timeouts]
+read_timeout = 600
+write_timeout = 600
+connect_timeout = 30
+
+# Gestion des connexions
+[connection_management]
+maxConnectionsPerIP = 1000
+maxTotalConnections = 5000

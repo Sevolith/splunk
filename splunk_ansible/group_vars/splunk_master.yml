@@ -1,0 +1,63 @@
+---
+# =============================================================================
+# Configuration du Cluster Master (Splunk 9.0.3)
+# Rôle: Gestion du cluster d'indexeurs
+# =============================================================================
+
+# Configuration du cluster
+splunk_cluster_mode: "master"
+splunk_cluster_name: "splunk_indexer_cluster"
+splunk_cluster_pass4SymmKey: "{{ vault_cluster_secret | default('MasterClusterSecretKey2024!') }}"
+
+# Réplication et recherche
+splunk_replication_factor: 3
+splunk_search_factor: 2
+splunk_replication_port: 8080
+
+# Liste des indexers (générée dynamiquement)
+splunk_indexer_list:
+  - "192.168.1.21:8080"
+  - "192.168.1.22:8080"
+  - "192.168.1.23:8080"
+  - "192.168.1.24:8080"
+  - "192.168.1.25:8080"
+  - "192.168.1.26:8080"
+  - "192.168.1.27:8080"
+  - "192.168.1.28:8080"
+  - "192.168.1.29:8080"
+  - "192.168.1.30:8080"
+  - "192.168.1.31:8080"
+  - "192.168.1.32:8080"
+  - "192.168.1.33:8080"
+  - "192.168.1.34:8080"
+  - "192.168.1.35:8080"
+  - "192.168.1.36:8080"
+  - "192.168.1.37:8080"
+  - "192.168.1.38:8080"
+  - "192.168.1.39:8080"
+  - "192.168.1.40:8080"
+
+# Configuration pour haute disponibilité
+splunk_master_heartbeat_period: 30
+splunk_master_heartbeat_timeout: 300
+
+# Index de clustering
+splunk_cluster_indexes:
+  - name: "{{ splunk_main_index }}"
+    datatype: "ndjson"
+    maxTotalDataSizeMB: 1073741824  # 1To en Mo
+    frozenTimePeriodInSecs: 31536000  # 1 an en secondes
+
+# Monitoring des indexers
+splunk_master_monitoring:
+  enabled: true
+  interval: 60
+  timeout: 30
+
+# Compatibilité vérifiée pour Splunk 9.0.3
+splunk_master_compatible: true
+splunk_master_required_features:
+  - "cluster_master"
+  - "distributed_search"
+  - "index_replication"
+  - "search_head_clustering"

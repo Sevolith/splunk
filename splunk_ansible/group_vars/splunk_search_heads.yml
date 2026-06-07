@@ -1,0 +1,113 @@
+---
+# =============================================================================
+# Configuration du Search Head - Splunk 9.0.3
+# Rôle: Interface de recherche et requêtage du cluster
+# =============================================================================
+
+# Mode search head
+splunk_search_head_mode: "standalone"
+splunk_search_head_name: "splunk-search-head-01"
+
+# Configuration de connexion au cluster
+splunk_sh_cluster_master: "{{ splunk_master_ip }}:8089"
+splunk_sh_replication_factor: 2
+splunk_sh_search_factor: 2
+
+# Configuration pour distribué search
+splunk_distributed_search:
+  enabled: true
+  servers:
+    - "192.168.1.21:8089"
+    - "192.168.1.22:8089"
+    - "192.168.1.23:8089"
+    - "192.168.1.24:8089"
+    - "192.168.1.25:8089"
+    - "192.168.1.26:8089"
+    - "192.168.1.27:8089"
+    - "192.168.1.28:8089"
+    - "192.168.1.29:8089"
+    - "192.168.1.30:8089"
+    - "192.168.1.31:8089"
+    - "192.168.1.32:8089"
+    - "192.168.1.33:8089"
+    - "192.168.1.34:8089"
+    - "192.168.1.35:8089"
+    - "192.168.1.36:8089"
+    - "192.168.1.37:8089"
+    - "192.168.1.38:8089"
+    - "192.168.1.39:8089"
+    - "192.168.1.40:8089"
+
+# Configuration pour >1To de données
+splunk_search_head_performance:
+  # Mémoire
+  max_searches: 100
+  max_rt_searches: 50
+  max_running_searches: 75
+  
+  # Timeouts
+  search_timeout_min: 60
+  search_timeout_max: 3600
+  
+  # Cache
+  summaryCacheMaxSize: 10485760  # 10 Mo
+  
+  # Threads
+  maxSplunkThreadCount: 16
+  
+# Configuration de l'interface web
+splunk_web:
+  port: 8000
+  https_port: 8000
+  enableSSL: true
+  rootEndpoint: "/"
+
+# Configuration du deployment server (optionnel)
+splunk_deployment_server:
+  enabled: false
+  port: 8089
+
+# Configuration du monitoring console
+splunk_monitoring_console:
+  enabled: true
+  port: 8089
+  
+# Index pour les résultats de recherche
+splunk_search_indexes:
+  - name: "_internal"
+    maxTotalDataSizeMB: 51200  # 50 Go
+    frozenTimePeriodInSecs: 7776000  # 90 jours
+    
+  - name: "_audit"
+    maxTotalDataSizeMB: 25600  # 25 Go
+    frozenTimePeriodInSecs: 2592000  # 30 jours
+    
+  - name: "_introspection"
+    maxTotalDataSizeMB: 10240  # 10 Go
+    frozenTimePeriodInSecs: 7776000  # 90 jours
+
+# Compatibilité Splunk 9.0.3
+splunk_search_head_compatible: true
+splunk_search_head_features:
+  - "distributed_search"
+  - "search_head_clustering"
+  - "dashboard_studio"
+  - "ml_toolkit"
+  - "reporting"
+  - "alerting"
+
+# Ressources recommandées pour >1To de données
+splunk_search_head_resources:
+  min_cpu: 4
+  recommended_cpu: 8
+  min_ram_gb: 8
+  recommended_ram_gb: 16
+  min_disk_gb: 100
+  recommended_disk_gb: 200
+
+# Configuration réseau
+splunk_search_head_network:
+  maxConnections: 5000
+  connectionTimeout: 30
+  readTimeout: 600
+  sendTimeout: 600

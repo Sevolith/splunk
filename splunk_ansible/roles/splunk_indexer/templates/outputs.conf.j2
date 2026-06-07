@@ -1,0 +1,33 @@
+# =============================================================================
+# Configuration outputs.conf pour Indexer
+# Splunk {{ splunk_version }}
+# =============================================================================
+
+# Configuration par défaut - pas de forwarding depuis les indexers
+# Les indexers stockent localement et répliquent vers les autres peers
+
+# Réplication vers le cluster
+[tcpout]
+defaultGroup = cluster_peers
+useACK = true
+
+# Groupe de réplication vers les autres indexers
+tcpout:cluster_peers
+server = {% for indexer in splunk_indexer_list %}{{ indexer }},{% endfor %}
+
+# Configuration pour la réplication
+[tcpout://cluster_peers]
+useACK = true
+disabled = false
+
+# Configuration SSL pour la réplication
+[sslConfig]
+useClientCert = false
+sslCert = {{ splunk_ssl_cert }}
+sslKey = {{ splunk_ssl_key }}
+
+# Timeouts pour la réplication
+[timeouts]
+connectTimeout = 30
+readTimeout = 600
+writeTimeout = 600

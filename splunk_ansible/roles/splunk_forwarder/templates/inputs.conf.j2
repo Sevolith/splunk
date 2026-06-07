@@ -1,0 +1,53 @@
+# =============================================================================
+# Configuration inputs.conf pour Universal Forwarder
+# Collecte des données ndjson
+# Splunk {{ splunk_forwarder_version }}
+# =============================================================================
+
+# Monitor pour les fichiers ndjson
+{% for input in splunk_forwarder_inputs %}
+{% if input.type == 'monitor' %}
+[monitor://{{ input.path }}]
+disabled = false
+index = {{ input.index | default(splunk_main_index) }}
+sourcetype = {{ input.sourcetype | default('ndjson') }}
+recursive = {{ input.recursive | default('true') }}
+followTail = {{ input.followTail | default('true') }}
+crcSalt = {{ input.crcSalt | default('<SOURCE>') }}
+
+# Optimisation pour ndjson
+ignoreOlderThan = 7d
+followSymlinks = true
+blacklist = (\.tmp$|\.swp$|\.lock$)
+whitelist = (\.ndjson$|\.json$)
+
+# Performance
+batchIndexMaxSize = {{ splunk_forwarder_ndjson.batchMaxSize | default(1048576) }}
+maxMatches = 10000
+{% endif %}
+{% endfor %}
+
+# HTTP Event Collector (optionnel)
+{% for input in splunk_forwarder_inputs %}
+{% if input.type == 'http' %}
+[http://{{ input.port | default(8088) }}]
+disabled = false
+enableSSL = {{ input.enableSSL | default('true') }}
+index = {{ input.index | default(splunk_main_index) }}
+sourcetype = ndjson
+{% if input.useACK | default(false) %}
+useACK = true
+{% endif %}
+{% endif %}
+{% endfor %}
+
+# TCP Input (optionnel)
+[TCP://9997]
+disabled = true
+
+# UDP Input (optionnel)
+[UDP://9998]
+disabled = true
+
+# Configuration pour la compression
+enableCompressedInput = true

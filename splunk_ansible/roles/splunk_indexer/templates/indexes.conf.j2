@@ -1,0 +1,63 @@
+# =============================================================================
+# Configuration indexes.conf pour Indexer
+# Optimisé pour >1To/jour de ndjson
+# Splunk {{ splunk_version }}
+# =============================================================================
+
+# Index principal pour ndjson
+[{{ splunk_main_index }}]
+homePath = $SPLUNK_DB/{{ splunk_main_index }}/db
+homePath.setExplicit = true
+coldPath = $SPLUNK_DB/{{ splunk_main_index }}/colddb
+coldPath.setExplicit = true
+thawedPath = $SPLUNK_DB/{{ splunk_main_index }}/thaweddb
+thawedPath.setExplicit = true
+
+# Taille maximale pour >1To (1024*1024 Mo = 1To)
+maxTotalDataSizeMB = {{ splunk_indexes[0].maxTotalDataSizeMB | default('1073741824') }}
+
+# Rétention en secondes (365 jours)
+frozenTimePeriodInSecs = {{ splunk_indexes[0].frozenTimePeriodInSecs | default('31536000') }}
+
+# Optimisation pour ndjson
+datatype = ndjson
+maxHotBuckets = {{ splunk_indexes[0].maxHotBuckets | default(100) }}
+maxHotIdleSecs = {{ splunk_indexes[0].maxHotIdleSecs | default(300) }}
+serviceMetaPeriod = {{ splunk_indexes[0].serviceMetaPeriod | default(25) }}
+
+# Activation de la recherche en temps réel
+enableRealTimeSearch = true
+
+# Index internes
+[_internal]
+homePath = $SPLUNK_DB/_internal/db
+homePath.setExplicit = true
+maxTotalDataSizeMB = {{ splunk_indexes[1].maxTotalDataSizeMB | default('102400') }}
+frozenTimePeriodInSecs = {{ splunk_indexes[1].frozenTimePeriodInSecs | default('7776000') }}
+
+[_audit]
+homePath = $SPLUNK_DB/_audit/db
+homePath.setExplicit = true
+maxTotalDataSizeMB = {{ splunk_indexes[2].maxTotalDataSizeMB | default('51200') }}
+frozenTimePeriodInSecs = {{ splunk_indexes[2].frozenTimePeriodInSecs | default('2592000') }}
+
+# Index pour les métadonnées du cluster
+[_cluster]
+homePath = $SPLUNK_DB/_cluster/db
+homePath.setExplicit = true
+maxTotalDataSizeMB = 10240
+frozenTimePeriodInSecs = 7776000
+
+# Index pour les métriques
+[_metrics]
+homePath = $SPLUNK_DB/_metrics/db
+homePath.setExplicit = true
+maxTotalDataSizeMB = 51200
+frozenTimePeriodInSecs = 2592000
+
+# Index pour les introspections
+[_introspection]
+homePath = $SPLUNK_DB/_introspection/db
+homePath.setExplicit = true
+maxTotalDataSizeMB = 10240
+frozenTimePeriodInSecs = 7776000

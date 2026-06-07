@@ -1,0 +1,48 @@
+# =============================================================================
+# Configuration Cluster Peer - Indexer {{ indexer_id | default(ansible_hostname) }}
+# Splunk {{ splunk_version }} - Membre du cluster {{ splunk_cluster_name }}
+# =============================================================================
+
+[clustering]
+mode = peer
+name = {{ splunk_cluster_name }}
+
+# Connexion au Cluster Master
+master_uri = https://{{ splunk_cluster_master }}
+pass4SymmKey = {{ splunk_cluster_pass4SymmKey }}
+
+# Configuration de réplication
+replication_factor = {{ splunk_replication_factor }}
+search_factor = {{ splunk_search_factor }}
+
+# Identification unique de cet indexer
+peerNode = {{ ansible_default_ipv4.address | default(ansible_host) }}:8080
+site = default
+
+# Configuration pour haute performance
+# Optimisé pour >1To/jour de ndjson
+maxSplunkThreadCount = {{ splunk_indexer_performance.maxSplunkThreadCount | default(32) }}
+maxPipelineThreads = {{ splunk_indexer_performance.maxPipelineThreads | default(16) }}
+
+# Buffer sizes pour l'indexation massive
+enableParallelIndexing = {{ splunk_indexer_performance.enableParallelIndexing | default('true') }}
+parallelIngestPipelines = {{ splunk_indexer_performance.parallelIngestPipelines | default(8) }}
+
+# Compression et FSCK
+{% if splunk_indexer_performance.enableOnlineFsck | default(false) %}
+enableOnlineFsck = true
+{% else %}
+enableOnlineFsck = false
+{% endif %}
+
+# Heartbeat configuration
+peer_heartbeat_period = 30
+peer_heartbeat_timeout = 300
+
+# Configuration du stockage
+kvStorePort = {{ splunk_indexer_network.kvStorePort | default(8191) }}
+replicationPort = {{ splunk_indexer_network.replicationPort | default(8080) }}
+
+# Configuration réseau pour haute performance
+maxConnectionsPerIP = {{ splunk_indexer_network.maxConnectionsPerIP | default(1000) }}
+connectionTimeout = {{ splunk_indexer_network.connectionTimeout | default(30) }}

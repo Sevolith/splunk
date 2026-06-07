@@ -1,0 +1,15 @@
+---
+# =============================================================================
+# Handlers pour le rôle Search Head
+# =============================================================================
+
+- name: "Redémarrer Splunk Search Head"
+  ansible.builtin.service:
+    name: splunk
+    state: restarted
+
+- name: "Recharger la configuration de recherche distribuée"
+  ansible.builtin.command: >
+    {{ splunk_home }}/bin/splunk reload distsearch
+  become: yes
+  become_user: "{{ splunk_user }}"

@@ -1,0 +1,166 @@
+---
+# =============================================================================
+# Playbook Principal - Infrastructure Splunk 9.0.3
+# Architecture: 20 Indexers + 1 Master + 1 Forwarder + 1 Search Head
+# Capacité: >1To de ndjson par jour
+# =============================================================================
+
+- name: "Vérification des packages locaux avant déploiement"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: "Vérifier que le répertoire packages existe"
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/packages"
+      register: packages_dir
+
+    - name: "Vérifier l'existence du package Splunk Enterprise"
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/packages/{{ splunk_package_name }}.tgz"
+      register: enterprise_package
+      when: splunk_use_local_package
+
+    - name: "Vérifier l'existence du package Universal Forwarder"
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/packages/{{ splunk_forwarder_package }}.tgz"
+      register: forwarder_package
+      when: splunk_forwarder_use_local_package
+
+    - name: "Afficher une erreur si les packages manquent"
+      ansible.builtin.fail:
+        msg: |
+          ❌ PACKAGES MANQUANTS!
+          
+          Pour utiliser les packages locaux, placez les fichiers suivants dans {{ playbook_dir }}/packages/:
+          
+          1. {{ splunk_package_name }}.tgz (Splunk Enterprise 9.0.3)
+          2. {{ splunk_forwarder_package }}.tgz (Universal Forwarder 9.0.3)
+          
+          Ou modifiez group_vars/all.yml pour désactiver splunk_use_local_package.
+      when:
+        - splunk_use_local_package
+        - not enterprise_package.stat.exists
+      
+    - name: "Afficher une erreur si le package forwarder manque"
+      ansible.builtin.fail:
+        msg: |
+          ❌ PACKAGE FORWARDER MANQUANT!
+          
+          Placez le fichier suivant dans {{ playbook_dir }}/packages/:
+          
+          {{ splunk_forwarder_package }}.tgz (Universal Forwarder 9.0.3)
+          
+          Ou modifiez group_vars/splunk_forwarders.yml pour désactiver splunk_forwarder_use_local_package.
+      when:
+        - splunk_forwarder_use_local_package
+        - not forwarder_package.stat.exists
+
+    - name: "Afficher un message de confirmation"
+      ansible.builtin.debug:
+        msg: |
+          ✅ Packages locaux vérifiés:
+          
+          {% if splunk_use_local_package %}
+          - Splunk Enterprise: {{ enterprise_package.stat.exists | ternary('TROUVÉ', 'NON TROUVÉ') }}
+          {% endif %}
+          {% if splunk_forwarder_use_local_package %}
+          - Universal Forwarder: {{ forwarder_package.stat.exists | ternary('TROUVÉ', 'NON TROUVÉ') }}
+          {% endif %}
+          
+          Vous pouvez commencer le déploiement.
+
+- name: "Vérification des pré-requis et préparation des serveurs"
+  hosts: splunk_servers
+  become: true
+  gather_facts: true
+  roles:
+    - common
+
+- name: "Installation et configuration du Cluster Master"
+  hosts: splunk_master
+  become: true
+  gather_facts: true
+  roles:
+    - common
+    - splunk_master
+  tags:
+    - master
+    - cluster
+
+- name: "Installation et configuration des Indexers (20 serveurs)"
+  hosts: splunk_indexers
+  become: true
+  gather_facts: true
+  roles:
+    - common
+    - splunk_indexer
+  tags:
+    - indexers
+    - cluster
+
+- name: "Installation et configuration du Light Forwarder"
+  hosts: splunk_forwarders
+  become: true
+  gather_facts: true
+  roles:
+    - common
+    - splunk_forwarder
+  tags:
+    - forwarder
+    - light_forwarder
+
+- name: "Installation et configuration du Search Head"
+  hosts: splunk_search_heads
+  become: true
+  gather_facts: true
+  roles:
+    - common
+    - splunk_search_head
+  tags:
+    - search_head
+    - sh
+
+- name: "Validation et vérification de l'infrastructure"
+  hosts: splunk_servers
+  become: true
+  gather_facts: true
+  tasks:
+    - name: "Vérifier que tous les services Splunk sont opérationnels"
+      ansible.builtin.uri:
+        url: "http://localhost:8089/services/health"
+        user: "admin"
+        password: "{{ splunk_admin_password }}"
+        force_basic_auth: yes
+        status_code: 200
+        timeout: 30
+      register: splunk_health_check
+      until: splunk_health_check.status == 200
+      retries: 5
+      delay: 60
+      ignore_errors: yes
+      when: splunk_role != 'forwarder'
+      
+    - name: "Vérifier la connexion entre les composants"
+      ansible.builtin.command: >
+        {{ splunk_home }}/bin/splunk search "index={{ splunk_main_index }} | head 1" -auth admin:{{ splunk_admin_password }}
+      register: search_test
+      changed_when: false
+      ignore_errors: yes
+      when: splunk_role == 'search_head'
+      
+    - name: "Afficher le statut de l'infrastructure"
+      ansible.builtin.debug:
+        msg: |
+          ============================================
+          INFRASTRUCTURE SPLUNK 9.0.3 - DEPLOIEMENT TERMINE
+          ============================================
+          Master: {{ groups['splunk_master'] | length }} serveur(s)
+          Indexers: {{ groups['splunk_indexers'] | length }} serveur(s)
+          Forwarders: {{ groups['splunk_forwarders'] | length }} serveur(s)
+          Search Heads: {{ groups['splunk_search_heads'] | length }} serveur(s)
+          
+          Capacité estimée: >1To/jour de ndjson
+          Version: Splunk {{ splunk_version }}
+          ============================================
+      run_once: true

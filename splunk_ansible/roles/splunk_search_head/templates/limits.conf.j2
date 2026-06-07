@@ -1,0 +1,43 @@
+# =============================================================================
+# Configuration limits.conf pour Search Head
+# Optimisé pour >1To de données
+# Splunk {{ splunk_version }}
+# =============================================================================
+
+[search]
+# Limites pour les recherches
+max_searches = {{ splunk_search_head_performance.max_searches | default(100) }}
+max_rt_searches = {{ splunk_search_head_performance.max_rt_searches | default(50) }}
+max_running_searches = {{ splunk_search_head_performance.max_running_searches | default(75) }}
+search_timeout_min = {{ splunk_search_head_performance.search_timeout_min | default(60) }}
+search_timeout_max = {{ splunk_search_head_performance.search_timeout_max | default(3600) }}
+
+# Limites de mémoire
+max_mem_usage_mb = 8192
+
+# Cache
+summaryCacheMaxSize = {{ splunk_search_head_performance.summaryCacheMaxSize | default(10485760) }}
+
+[queue]
+# Taille des queues
+maxSize = 10MB
+max Hot Idle Secs = 300
+
+# Queue pour la recherche
+typingQueue = 10MB
+parsingQueue = 20MB
+
+[ingest]
+# Configuration pour le traitement
+maxPipelineThreads = 8
+parallelIngestPipelines = 4
+
+# Buffer sizes
+maxKBps = 0
+maxMB = 10240
+
+# Threads
+maxSplunkThreadCount = {{ splunk_search_head_performance.maxSplunkThreadCount | default(16) }}
+
+# Timeouts
+timeout_period = 300

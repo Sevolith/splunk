@@ -1,0 +1,48 @@
+# =============================================================================
+# Configuration server.conf pour Indexer
+# Splunk {{ splunk_version }} - Indexer {{ indexer_id | default(ansible_hostname) }}
+# =============================================================================
+
+[general]
+serverName = indexer-{{ indexer_id | default(ansible_hostname) }}
+
+[shclustering]
+# Configuration pour Search Head Clustering (si besoin futur)
+pass4SymmKey = {{ splunk_cluster_pass4SymmKey }}
+shcRole = peer
+
+[license]
+# Groupe de licence
+group = indexer
+master_uri = https://{{ splunk_cluster_master }}
+
+# Configuration réseau
+[httpServer]
+port = {{ splunk_management_port }}
+
+[admin]
+port = {{ splunk_management_port }}
+
+# Configuration SSL
+[sslConfig]
+enableSplunkdSSL = true
+sslPassword = {{ splunk_admin_password }}
+
+# Timeouts
+[timeouts]
+read_timeout = 600
+write_timeout = 600
+connect_timeout = 30
+
+# Gestion des connexions pour haute performance
+[connection_management]
+maxConnectionsPerIP = {{ splunk_indexer_network.maxConnectionsPerIP | default(1000) }}
+maxTotalConnections = 5000
+
+# Configuration pour le traitement ndjson
+[httpInputDataHandler]
+maxSize = {{ splunk_ndjson_optimizations.httpInputDataHandler_maxSize | default(10485760) }}
+
+# Configuration des threads
+[resourceUsage]
+maxSplunkThreadCount = {{ splunk_indexer_performance.maxSplunkThreadCount | default(32) }}

@@ -1,0 +1,28 @@
+[Unit]
+Description=Splunk Enterprise Service
+After=network.target syslog.target
+Wants=network.target
+
+[Service]
+Type=simple
+User={{ splunk_user }}
+Group={{ splunk_group }}
+EnvironmentFile={{ splunk_home }}/etc/splunk-launch.conf
+ExecStart={{ splunk_home }}/bin/splunk start
+ExecStop={{ splunk_home }}/bin/splunk stop
+ExecReload={{ splunk_home }}/bin/splunk restart
+PIDFile={{ splunk_home }}/var/run/splunk/splunkd.pid
+Restart=always
+RestartSec=60
+LimitNOFILE={{ splunk_ulimit_nofile }}
+LimitNPROC={{ splunk_ulimit_nproc }}
+LimitMEMLOCK=infinity
+
+# Performance optimizations
+Nice=0
+IOSchedulingClass=realtime
+IOSchedulingPriority=0
+CPUQuota=200%
+
+[Install]
+WantedBy=multi-user.target

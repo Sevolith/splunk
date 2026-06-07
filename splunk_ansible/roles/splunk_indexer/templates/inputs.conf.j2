@@ -1,0 +1,47 @@
+# =============================================================================
+# Configuration inputs.conf pour Indexer
+# Splunk {{ splunk_version }} - HTTP Event Collector pour ndjson
+# =============================================================================
+
+# HTTP Event Collector (HEC) - Port {{ splunk_hec_port }}
+[http]
+disabled = 0
+port = {{ splunk_hec_port }}
+enableSSL = {{ splunk_hec_config.enableSSL | default('true') }}
+
+[http://splunk_hec]
+disabled = 0
+index = {{ splunk_main_index }}
+sourcetype = ndjson
+
+# Configuration avancée HEC pour haute performance
+[http://splunk_hec_token]
+token = {{ splunk_hec_token }}
+disabled = 0
+index = {{ splunk_main_index }}
+sourcetype = ndjson
+{% if splunk_hec_config.useACK | default(true) %}
+useACK = true
+ackTimeout = {{ splunk_hec_config.ackTimeout | default(300) }}
+{% endif %}
+
+# Configuration pour le traitement ndjson
+[http://ndjson_input]
+disabled = 0
+port = 8088
+enableSSL = true
+index = {{ splunk_main_index }}
+sourcetype = ndjson
+
+# TCP Input (optionnel)
+[TCP://9997]
+disabled = 1
+
+# UDP Input (optionnel)
+[UDP://9998]
+disabled = 1
+
+# Configuration pour la compression
+[httpInputDataHandler]
+enableCompressedInput = {{ splunk_ndjson_optimizations.enableCompressedInput | default('true') }}
+compressedInputBufferSize = {{ splunk_ndjson_optimizations.compressedInputBufferSize | default(1048576) }}

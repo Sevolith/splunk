@@ -1,0 +1,156 @@
+---
+# =============================================================================
+# Playbook de vérification de compatibilité Splunk 9.0.3
+# Vérifie que l'infrastructure est compatible avant déploiement
+# =============================================================================
+
+- name: "Vérification de compatibilité globale"
+  hosts: splunk_servers
+  become: false
+  gather_facts: true
+  tasks:
+    - name: "Vérifier le système d'exploitation"
+      ansible.builtin.assert:
+        that:
+          - ansible_os_family in ['RedHat', 'Debian']
+          - ansible_distribution in ['RedHat', 'CentOS', 'Ubuntu', 'Debian', 'Rocky', 'AlmaLinux']
+        msg: |
+          OS non compatible avec Splunk 9.0.3!
+          Compatible avec: {{ splunk_compatible_os | join(', ') }}
+          OS détecté: {{ ansible_distribution }} {{ ansible_distribution_version }}
+      tags:
+        - os
+        - compatibility
+
+    - name: "Vérifier les ressources système (Indexers et Master)"
+      ansible.builtin.assert:
+        that:
+          - ansible_memtotal_mb >= 2048
+          - ansible_processor_vcpus >= 4
+        msg: |
+          Ressources insuffisantes pour Splunk {{ splunk_role }}!
+          Minimum requis: 2048 Mo RAM, 4 vCPU
+          Ressources détectées: {{ ansible_memtotal_mb }} Mo RAM, {{ ansible_processor_vcpus }} vCPU
+      when: splunk_role in ['master', 'indexer', 'search_head']
+      tags:
+        - resources
+        - compatibility
+
+    - name: "Vérifier les ressources système (Forwarder)"
+      ansible.builtin.assert:
+        that:
+          - ansible_memtotal_mb >= 2048
+          - ansible_processor_vcpus >= 2
+        msg: |
+          Ressources insuffisantes pour Splunk Forwarder!
+          Minimum requis: 2048 Mo RAM, 2 vCPU
+          Ressources détectées: {{ ansible_memtotal_mb }} Mo RAM, {{ ansible_processor_vcpus }} vCPU
+      when: splunk_role == 'forwarder'
+      tags:
+        - resources
+        - compatibility
+
+    - name: "Vérifier l'espace disque"
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['mounts'] | selectattr('mount', 'equalto', '/') | map(attribute='size_total') | first | int >= 50000000000
+        msg: |
+          Espace disque insuffisant!
+          Minimum requis: 50 Go
+          Espace détecté: {{ ansible_facts['mounts'] | selectattr('mount', 'equalto', '/') | map(attribute='size_total') | first | int / 1073741824 | round(2) }} Go
+      when: splunk_role != 'forwarder'
+      tags:
+        - disk
+        - compatibility
+
+    - name: "Vérifier la connectivité SSH"
+      ansible.builtin.ping:
+      tags:
+        - ssh
+        - connectivity
+
+- name: "Vérification de la connectivité réseau"
+  hosts: splunk_servers
+  become: false
+  gather_facts: false
+  tasks:
+    - name: "Tester la connectivité entre Master et Indexers"
+      ansible.builtin.command: >
+        nc -z {{ splunk_master_ip }} {{ splunk_management_port }}
+      register: master_connectivity
+      changed_when: false
+      ignore_errors: yes
+      when: splunk_role == 'indexer'
+      tags:
+        - network
+        - connectivity
+
+    - name: "Afficher les résultats de connectivité"
+      ansible.builtin.debug:
+        msg: |
+          Connexion vers le Master ({{ splunk_master_ip }}:{{ splunk_management_port }}):
+          {% if master_connectivity is defined and master_connectivity.rc == 0 %}
+          ✅ SUCCESS
+          {% else %}
+          ❌ FAILED - Vérifiez le firewall et la configuration réseau
+          {% endif %}
+      when: splunk_role == 'indexer' and master_connectivity is defined
+      tags:
+        - network
+        - connectivity
+
+- name: "Vérification de la configuration du cluster"
+  hosts: splunk_master
+  become: false
+  gather_facts: false
+  tasks:
+    - name: "Vérifier que le nombre d'indexers est correct"
+      ansible.builtin.assert:
+        that: groups['splunk_indexers'] | length == 20
+        msg: "Nombre d'indexers incorrect! Attendu: 20, Trouvé: {{ groups['splunk_indexers'] | length }}"
+      tags:
+        - cluster
+        - configuration
+
+    - name: "Vérifier que tous les indexers ont un indexer_id"
+      ansible.builtin.assert:
+        that: hostvars[item].indexer_id is defined
+        msg: "L'indexer {{ item }} n'a pas d'indexer_id défini"
+      loop: "{{ groups['splunk_indexers'] }}"
+      tags:
+        - cluster
+        - configuration
+
+- name: "Résumé de la vérification de compatibilité"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: "Afficher le résumé"
+      ansible.builtin.debug:
+        msg: |
+          ===================================================================
+                          RÉSUMÉ DE COMPATIBILITÉ SPLUNK 9.0.3
+          ===================================================================
+          
+          ✅ Vérifications effectuées:
+          
+          - Compatibilité OS: {{ 'OK' if lookup('ansible.builtin.assert', 'that=ansible_os_family in ["RedHat", "Debian"]', wantlist=True) else 'À vérifier' }}
+          - Ressources système: À vérifier sur chaque serveur
+          - Espace disque: À vérifier sur chaque serveur
+          - Connectivité réseau: À vérifier entre les composants
+          - Configuration cluster: {{ 'OK' if groups['splunk_indexers'] | length == 20 else 'À corriger' }}
+          
+          Infrastructure:
+          - Master: {{ groups['splunk_master'] | length }} serveur(s)
+          - Indexers: {{ groups['splunk_indexers'] | length }} serveur(s)
+          - Forwarders: {{ groups['splunk_forwarders'] | length }} serveur(s)
+          - Search Heads: {{ groups['splunk_search_heads'] | length }} serveur(s)
+          
+          Version Splunk: {{ splunk_version }}
+          Capacité cible: >1To/jour de ndjson
+          
+          ===================================================================
+      tags:
+        - summary
+        - always

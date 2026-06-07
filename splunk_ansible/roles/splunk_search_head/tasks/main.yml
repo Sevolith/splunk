@@ -1,0 +1,105 @@
+---
+# =============================================================================
+# Rôle Search Head - Splunk 9.0.3
+# Interface de recherche et requêtage du cluster d'indexeurs
+# =============================================================================
+
+- name: "Configurer distributed search"
+  ansible.builtin.template:
+    src: "distsearch.conf.j2"
+    dest: "{{ splunk_home }}/etc/system/local/distsearch.conf"
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0644"
+
+- name: "Configurer server.conf pour le Search Head"
+  ansible.builtin.template:
+    src: "server.conf.j2"
+    dest: "{{ splunk_home }}/etc/system/local/server.conf"
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0644"
+
+- name: "Configurer web.conf pour le Search Head"
+  ansible.builtin.template:
+    src: "web.conf.j2"
+    dest: "{{ splunk_home }}/etc/system/local/web.conf"
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0644"
+
+- name: "Configurer limits.conf pour les performances"
+  ansible.builtin.template:
+    src: "limits.conf.j2"
+    dest: "{{ splunk_home }}/etc/system/local/limits.conf"
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0644"
+
+- name: "Configurer les index (indexes.conf)"
+  ansible.builtin.template:
+    src: "indexes.conf.j2"
+    dest: "{{ splunk_home }}/etc/system/local/indexes.conf"
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0644"
+
+- name: "Accepter la licence Splunk"
+  ansible.builtin.command: >
+    {{ splunk_home }}/bin/splunk start --accept-license --no-prompt
+    --answer-yes
+  become: yes
+  become_user: "{{ splunk_user }}"
+  args:
+    creates: "{{ splunk_home }}/var/lib/splunk/splunkd.sha"
+
+- name: "Démarrer le service Splunk"
+  ansible.builtin.service:
+    name: splunk
+    state: started
+    enabled: yes
+
+- name: "Attendre que Splunk soit opérationnel"
+  ansible.builtin.uri:
+    url: "http://localhost:{{ splunk_management_port }}/services/health"
+    user: "admin"
+    password: "{{ splunk_admin_password }}"
+    force_basic_auth: yes
+    status_code: 200
+    timeout: 60
+  register: splunk_health
+  until: splunk_health.status == 200
+  retries: 10
+  delay: 30
+
+- name: "Configurer le mot de passe admin"
+  ansible.builtin.uri:
+    url: "http://localhost:{{ splunk_management_port }}/services/authn/login"
+    method: POST
+    user: "admin"
+    password: "admin"
+    body_format: form-urlencoded
+    body:
+      username: "admin"
+      password: "admin"
+      new_password: "{{ splunk_admin_password }}"
+    force_basic_auth: yes
+    status_code: 200
+    timeout: 30
+  ignore_errors: yes
+  register: password_change
+  until: password_change.status == 200 or password_change.status == 401
+  retries: 3
+  delay: 10
+
+- name: "Vérifier la connexion au cluster"
+  ansible.builtin.command: >
+    {{ splunk_home }}/bin/splunk search "index={{ splunk_main_index }} | head 1" -auth admin:{{ splunk_admin_password }}
+  register: search_test
+  changed_when: false
+  ignore_errors: yes
+
+- name: "Afficher le résultat de la recherche"
+  ansible.builtin.debug:
+    var: search_test.stdout_lines
+    verbosity: 1

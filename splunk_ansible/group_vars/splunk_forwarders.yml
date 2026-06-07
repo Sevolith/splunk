@@ -1,0 +1,159 @@
+---
+# =============================================================================
+# Configuration du Light Forwarder (Universal Forwarder) - Splunk 9.0.3
+# Rôle: Collecte et envoi des données ndjson vers les indexers
+# =============================================================================
+
+# Type de forwarder
+splunk_forwarder_type: "universal"
+splunk_forwarder_version: "9.0.3"
+splunk_forwarder_build: "428847829776"
+splunk_forwarder_package: "splunkforwarder-{{ splunk_forwarder_version }}-{{ splunk_forwarder_build }}-linux-2.6-x86_64"
+
+# URL de téléchargement
+splunk_forwarder_download_url: "https://download.splunk.com/products/universalforwarder/releases/{{ splunk_forwarder_version }}/linux/{{ splunk_forwarder_package }}.tgz"
+
+# Configuration pour l'utilisation d'un package local
+splunk_forwarder_use_local_package: true
+splunk_forwarder_local_package_path: "{{ playbook_dir }}/packages/{{ splunk_forwarder_package }}.tgz"
+
+# Configuration de sortie (vers les indexers)
+splunk_forwarder_outputs:
+  - name: "indexer_cluster"
+    type: "loadBalanced"
+    servers:
+      - "192.168.1.21:8088"
+      - "192.168.1.22:8088"
+      - "192.168.1.23:8088"
+      - "192.168.1.24:8088"
+      - "192.168.1.25:8088"
+    useSSL: true
+    useACK: true
+    ackTimeout: 300
+    maxConnectionsPerIndexer: 20
+    maxThreads: 10
+    
+# Groupes de serveurs pour load balancing
+splunk_forwarder_server_groups:
+  - name: "group1"
+    servers:
+      - "192.168.1.21:8088"
+      - "192.168.1.22:8088"
+      - "192.168.1.23:8088"
+      - "192.168.1.24:8088"
+      - "192.168.1.25:8088"
+      - "192.168.1.26:8088"
+      - "192.168.1.27:8088"
+      - "192.168.1.28:8088"
+      - "192.168.1.29:8088"
+      - "192.168.1.30:8088"
+    
+  - name: "group2"
+    servers:
+      - "192.168.1.31:8088"
+      - "192.168.1.32:8088"
+      - "192.168.1.33:8088"
+      - "192.168.1.34:8088"
+      - "192.168.1.35:8088"
+      - "192.168.1.36:8088"
+      - "192.168.1.37:8088"
+      - "192.168.1.38:8088"
+      - "192.168.1.39:8088"
+      - "192.168.1.40:8088"
+
+# Configuration pour ndjson (>1To/jour)
+splunk_forwarder_ndjson:
+  # Taille des batches
+  batchMaxSize: 1048576  # 1 Mo
+  batchMaxEvents: 1000
+  batchTimeout: 30
+  
+  # Compression
+  useCompression: true
+  compressionLevel: 6
+  
+  # Buffering
+  maxQueueSize: 100000
+  queueTimeout: 300
+  
+  # Threads
+  maxThreads: 20
+  
+# Inputs configuration
+# Deux modes disponibles: monitor (fichiers) ou batch (HEC)
+splunk_forwarder_input_mode: "batch"  # Options: "monitor" ou "batch"
+
+# Configuration pour le mode MONITOR (surveillance de fichiers)
+splunk_forwarder_monitor_inputs:
+  - path: "/data/ndjson"
+    sourcetype: "ndjson"
+    index: "{{ splunk_main_index }}"
+    recursive: true
+    followTail: true
+    crcSalt: "<SOURCE>"
+    ignoreOlderThan: "7d"
+
+# Configuration pour le mode BATCH + HEC (envoi par lots via HTTP)
+splunk_forwarder_batch_inputs:
+  - path: "/data/ndjson"
+    sourcetype: "ndjson"
+    index: "{{ splunk_main_index }}"
+    batchMaxSize: 1048576  # 1 Mo
+    batchMaxEvents: 1000
+    batchTimeout: 30
+    useACK: true
+    compression: true
+
+# Configuration HEC pour le batch (optionnel - peut pointer vers un load balancer HEC dédié)
+splunk_forwarder_hec:
+  enabled: true
+  # Si vous avez un load balancer HEC dédié, sinon utilisez les indexers directement
+  use_dedicated_hec_lb: false
+  hec_load_balancer: ""
+  hec_port: 8088
+  hec_token: "{{ splunk_hec_token }}"
+  hec_use_ssl: true
+  hec_timeout: 300
+
+# Inputs configuration (héritage pour compatibilité)
+splunk_forwarder_inputs:
+  # Monitor pour ndjson files
+  - type: "monitor"
+    path: "/data/ndjson"
+    sourcetype: "ndjson"
+    index: "{{ splunk_main_index }}"
+    recursive: true
+    followTail: true
+    crcSalt: "<SOURCE>"
+    
+  # HTTP Event Collector (optionnel)
+  - type: "http"
+    port: 8088
+    enableSSL: true
+    useACK: true
+    
+# Compatibilité Splunk 9.0.3
+splunk_forwarder_compatible: true
+splunk_forwarder_features:
+  - "load_balancing"
+  - "ssl_forwarding"
+  - "acknowledgement"
+  - "compression"
+  - "ndjson_support"
+  - "http_event_collector"
+
+# Ressources recommandées pour >50 Go/jour
+splunk_forwarder_resources:
+  min_cpu: 2
+  recommended_cpu: 4
+  min_ram_gb: 2
+  recommended_ram_gb: 8
+  min_disk_gb: 50
+  recommended_disk_gb: 100
+
+# Configuration réseau
+splunk_forwarder_network:
+  connectTimeout: 15
+  readTimeout: 600
+  sendTimeout: 600
+  maxConnections: 1000

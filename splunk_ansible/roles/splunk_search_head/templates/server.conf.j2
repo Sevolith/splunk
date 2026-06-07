@@ -1,0 +1,46 @@
+# =============================================================================
+# Configuration server.conf pour Search Head
+# Splunk {{ splunk_version }}
+# =============================================================================
+
+[general]
+serverName = {{ splunk_search_head_name | default(ansible_hostname) }}
+
+[shclustering]
+# Configuration pour Search Head Clustering (optionnel)
+pass4SymmKey = {{ splunk_cluster_pass4SymmKey }}
+shcRole = member
+
+# Configuration de la licence
+[license]
+group = search_head
+master_uri = https://{{ splunk_sh_cluster_master }}
+
+# Configuration réseau
+[httpServer]
+port = {{ splunk_web.https_port | default(8000) }}
+
+[admin]
+port = {{ splunk_management_port }}
+
+# Configuration SSL
+[sslConfig]
+enableSplunkdSSL = true
+enableSplunkWebSSL = true
+sslPassword = {{ splunk_admin_password }}
+
+# Timeouts
+[timeouts]
+read_timeout = 600
+write_timeout = 600
+connect_timeout = 30
+
+# Gestion des connexions
+[connection_management]
+maxConnectionsPerIP = 1000
+maxTotalConnections = {{ splunk_search_head_network.maxConnections | default(5000) }}
+
+# Configuration du Monitoring Console
+[monitoringconsole]
+enabled = {{ splunk_monitoring_console.enabled | default('true') }}
+port = {{ splunk_monitoring_console.port | default(8089) }}

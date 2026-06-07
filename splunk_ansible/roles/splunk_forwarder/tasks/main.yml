@@ -1,0 +1,147 @@
+---
+# =============================================================================
+# Rôle Universal Forwarder (Light Forwarder) - Splunk 9.0.3
+# Collecte et envoi des données ndjson vers le cluster d'indexeurs
+# =============================================================================
+
+- name: "Vérifier si Splunk Universal Forwarder est déjà installé"
+  ansible.builtin.stat:
+    path: "{{ splunk_forwarder_install_dir }}/bin/splunk"
+  register: splunk_forwarder_installed
+
+- name: "Copier le package Universal Forwarder local vers le serveur cible"
+  ansible.builtin.copy:
+    src: "{{ splunk_forwarder_local_package_path }}"
+    dest: "/tmp/{{ splunk_forwarder_package }}.tgz"
+    mode: "0644"
+  when:
+    - not splunk_forwarder_installed.stat.exists
+    - splunk_forwarder_use_local_package
+  register: copy_result
+
+- name: "Extraire Splunk Universal Forwarder"
+  ansible.builtin.unarchive:
+    src: "/tmp/{{ splunk_forwarder_package }}.tgz"
+    dest: "{{ splunk_forwarder_install_dir }}"
+    remote_src: yes
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    extra_opts: ["--strip-components=1"]
+  when: not splunk_forwarder_installed.stat.exists
+
+- name: "Configurer les permissions sur Splunk Forwarder"
+  ansible.builtin.file:
+    path: "{{ splunk_forwarder_install_dir }}"
+    state: directory
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0755"
+    recurse: yes
+  when: not splunk_forwarder_installed.stat.exists
+
+- name: "Configurer outputs.conf pour le forwarder"
+  ansible.builtin.template:
+    src: "outputs.conf.j2"
+    dest: "{{ splunk_forwarder_install_dir }}/etc/system/local/outputs.conf"
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0644"
+  when: splunk_forwarder_input_mode == "monitor"
+
+- name: "Configurer outputs.conf (mode BATCH + HEC) pour le forwarder"
+  ansible.builtin.template:
+    src: "outputs_hec.conf.j2"
+    dest: "{{ splunk_forwarder_install_dir }}/etc/system/local/outputs.conf"
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0644"
+  when: splunk_forwarder_input_mode == "batch"
+
+- name: "Configurer inputs.conf pour le forwarder"
+  ansible.builtin.template:
+    src: "inputs.conf.j2"
+    dest: "{{ splunk_forwarder_install_dir }}/etc/system/local/inputs.conf"
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0644"
+  when: splunk_forwarder_input_mode == "monitor"
+
+- name: "Configurer inputs.conf (mode BATCH + HEC) pour le forwarder"
+  ansible.builtin.template:
+    src: "inputs_batch_hec.conf.j2"
+    dest: "{{ splunk_forwarder_install_dir }}/etc/system/local/inputs.conf"
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0644"
+  when: splunk_forwarder_input_mode == "batch"
+
+- name: "Configurer props.conf pour ndjson"
+  ansible.builtin.template:
+    src: "props.conf.j2"
+    dest: "{{ splunk_forwarder_install_dir }}/etc/system/local/props.conf"
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0644"
+
+- name: "Configurer deploymentclient.conf (optionnel)"
+  ansible.builtin.template:
+    src: "deploymentclient.conf.j2"
+    dest: "{{ splunk_forwarder_install_dir }}/etc/system/local/deploymentclient.conf"
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0644"
+
+- name: "Configurer le service Splunk Forwarder (systemd)"
+  ansible.builtin.template:
+    src: "splunkforwarder.service.j2"
+    dest: "/etc/systemd/system/splunkforwarder.service"
+    mode: "0644"
+
+- name: "Recharger systemd"
+  ansible.builtin.systemd:
+    daemon_reload: yes
+
+- name: "Accepter la licence et démarrer Splunk Forwarder"
+  ansible.builtin.command: >
+    {{ splunk_forwarder_install_dir }}/bin/splunk start --accept-license --no-prompt
+    --answer-yes
+  become: yes
+  become_user: "{{ splunk_user }}"
+  args:
+    creates: "{{ splunk_forwarder_install_dir }}/var/lib/splunk/splunkd.sha"
+
+- name: "Démarrer le service Splunk Forwarder"
+  ansible.builtin.service:
+    name: splunkforwarder
+    state: started
+    enabled: yes
+
+- name: "Attendre que Splunk Forwarder soit opérationnel"
+  ansible.builtin.uri:
+    url: "http://localhost:8089/services/health"
+    status_code: 200
+    timeout: 30
+  register: forwarder_health
+  until: forwarder_health.status == 200
+  retries: 10
+  delay: 30
+  ignore_errors: yes
+
+- name: "Vérifier la connexion vers les indexers"
+  ansible.builtin.command: >
+    {{ splunk_forwarder_install_dir }}/bin/splunk list forward-server
+  register: forward_server_list
+  become: yes
+  become_user: "{{ splunk_user }}"
+  changed_when: false
+
+- name: "Afficher la liste des serveurs de destination"
+  ansible.builtin.debug:
+    var: forward_server_list.stdout_lines
+    verbosity: 1
+
+- name: "Nettoyer le fichier temporaire"
+  ansible.builtin.file:
+    path: "/tmp/{{ splunk_forwarder_package }}.tgz"
+    state: absent
+  when: copy_result is changed

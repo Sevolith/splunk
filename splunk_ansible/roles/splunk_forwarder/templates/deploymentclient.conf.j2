@@ -1,0 +1,21 @@
+# =============================================================================
+# Configuration deploymentclient.conf pour Universal Forwarder
+# Connexion au Deployment Server (optionnel)
+# Splunk {{ splunk_forwarder_version }}
+# =============================================================================
+
+[deployment-client]
+# Configuration du client de déploiement
+clientName = {{ ansible_hostname | default('splunk-forwarder-01') }}
+
+# Si vous avez un Deployment Server, décommentez et configurez:
+# deploymentServer = {{ splunk_search_head_ip }}:8089
+# phoneHomeIntervalInSecs = 60
+# phoneHomePort = 8089
+
+# Configuration du Heartbeat
+heartbeat_period = 30
+heartbeat_timeout = 300
+
+# Gestion des configurations
+useDeploymentServerForBundle = true

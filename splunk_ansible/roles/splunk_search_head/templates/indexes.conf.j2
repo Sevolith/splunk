@@ -1,0 +1,35 @@
+# =============================================================================
+# Configuration indexes.conf pour Search Head
+# Accès aux index du cluster
+# Splunk {{ splunk_version }}
+# =============================================================================
+
+# L'index principal est géré par le cluster
+# Le Search Head doit pouvoir accéder à tous les index
+
+[{{ splunk_main_index }}]
+# Référence à l'index sur les indexers
+remotePath = $SPLUNK_DB/{{ splunk_main_index }}
+
+# Index internes
+[_internal]
+remotePath = $SPLUNK_DB/_internal
+maxTotalDataSizeMB = {{ splunk_search_indexes[0].maxTotalDataSizeMB | default('51200') }}
+frozenTimePeriodInSecs = {{ splunk_search_indexes[0].frozenTimePeriodInSecs | default('7776000') }}
+
+[_audit]
+remotePath = $SPLUNK_DB/_audit
+maxTotalDataSizeMB = {{ splunk_search_indexes[1].maxTotalDataSizeMB | default('25600') }}
+frozenTimePeriodInSecs = {{ splunk_search_indexes[1].frozenTimePeriodInSecs | default('2592000') }}
+
+# Index pour les métriques
+[_metrics]
+remotePath = $SPLUNK_DB/_metrics
+maxTotalDataSizeMB = 51200
+frozenTimePeriodInSecs = 2592000
+
+# Index pour les introspections
+[_introspection]
+remotePath = $SPLUNK_DB/_introspection
+maxTotalDataSizeMB = 10240
+frozenTimePeriodInSecs = 7776000

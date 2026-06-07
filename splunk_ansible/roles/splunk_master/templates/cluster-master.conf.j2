@@ -1,0 +1,36 @@
+# =============================================================================
+# Configuration Cluster Master - Splunk {{ splunk_version }}
+# Gère le cluster de {{ groups['splunk_indexers'] | length }} indexeurs
+# =============================================================================
+
+[clustering]
+mode = master
+name = {{ splunk_cluster_name }}
+
+# Communication avec les indexers
+pass4SymmKey = {{ splunk_cluster_pass4SymmKey }}
+
+# Réplication
+replication_factor = {{ splunk_replication_factor }}
+search_factor = {{ splunk_search_factor }}
+
+# Liste des indexers (tous les 20)
+{% for indexer in splunk_indexer_list %}
+peerNode = {{ indexer }}
+{% endfor %}
+
+# Heartbeat configuration
+master_heartbeat_period = {{ splunk_master_heartbeat_period }}
+master_heartbeat_timeout = {{ splunk_master_heartbeat_timeout }}
+
+# Configuration pour haute disponibilité
+enable_ha = true
+max_peers = 20
+min_peers = 10
+
+# Site awareness (optionnel)
+# site = default
+
+# Configuration du stockage
+cluster_bundle_replication = true
+cluster_bundle_replication_factor = 3

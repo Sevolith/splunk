@@ -1,0 +1,31 @@
+# =============================================================================
+# Configuration web.conf pour Search Head
+# Splunk {{ splunk_version }}
+# =============================================================================
+
+[settings]
+rootEndpoint = {{ splunk_web.rootEndpoint | default('/') }}
+
+# Configuration HTTPS
+[https]
+port = {{ splunk_web.https_port | default(8000) }}
+enableSplunkWebSSL = true
+
+# Configuration du proxy (si nécessaire)
+{% if splunk_proxy_enabled %}
+[proxy]
+http_proxy = {{ splunk_proxy_http }}
+https_proxy = {{ splunk_proxy_https }}
+{% endif %}
+
+# Configuration de l'interface
+[ui]
+is_secure = true
+
+# Configuration du timeout de session
+[session]
+timeout = 3600
+
+# Configuration pour le deployment
+[deployment]
+readOnlyMode = false

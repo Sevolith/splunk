@@ -1,0 +1,15 @@
+---
+# =============================================================================
+# Handlers pour le rôle Indexer
+# =============================================================================
+
+- name: "Redémarrer Splunk Indexer"
+  ansible.builtin.service:
+    name: splunk
+    state: restarted
+
+- name: "Recharger la configuration du cluster peer"
+  ansible.builtin.command: >
+    {{ splunk_home }}/bin/splunk reload cluster-bundle
+  become: yes
+  become_user: "{{ splunk_user }}"

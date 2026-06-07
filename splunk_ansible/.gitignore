@@ -1,0 +1,44 @@
+# Ignorer les fichiers sensibles
+*.tgz
+*.tar.gz
+*.deb
+*.rpm
+*.sha256
+
+# Ansible Vault
+*.vault
+.vault_pass
+
+# Fichiers de log
+*.log
+
+# Cache Ansible
+.ansible/
+
+# Fichiers temporaires
+/tmp/
+*.tmp
+*.swp
+
+# Fichiers locaux
+*.local
+*.bak
+
+# Configuration spécifique
+secrets.yml
+secrets.yml
+vault.yml
+vault.yml
+
+# Certificats SSL (à stocker séparément)
+*.pem
+*.key
+*.crt
+*.cer
+
+# Fichiers d'état Ansible
+.ansible_tmp/
+
+# Fichiers de build
+build/
+dist/

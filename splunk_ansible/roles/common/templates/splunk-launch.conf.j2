@@ -1,0 +1,29 @@
+# =============================================================================
+# Configuration de lancement Splunk
+# Généré par Ansible - Infrastructure Splunk 9.0.3
+# =============================================================================
+
+SPLUNK_HOME={{ splunk_home }}
+SPLUNK_OS_USER={{ splunk_user }}
+SPLUNK_OS_GROUP={{ splunk_group }}
+
+# Configuration réseau
+SPLUNK_MONITORPORT={{ splunk_management_port }}
+SPLUNK_HTTPPORT={{ splunk_http_port }}
+SPLUNK_HECPORT={{ splunk_hec_port }}
+
+# Java configuration
+SPLUNK_JAVA_OPTS="{{ splunk_indexer_performance.splunk_java_memory | default('-Xmx2048m -Xms1024m') }}"
+
+# Proxy configuration
+{% if splunk_proxy_enabled %}
+HTTP_PROXY={{ splunk_proxy_http }}
+HTTPS_PROXY={{ splunk_proxy_https }}
+{% endif %}
+
+# SSL configuration
+{% if splunk_enable_ssl %}
+SPLUNK_SSL_TRUE=1
+{% else %}
+SPLUNK_SSL_TRUE=0
+{% endif %}

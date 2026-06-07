@@ -1,0 +1,48 @@
+# =============================================================================
+# Configuration limits.conf pour Indexer
+# Optimisé pour >1To/jour de ndjson
+# Splunk {{ splunk_version }}
+# =============================================================================
+
+[search]
+# Limites pour les recherches
+max_searches = 50
+max_rt_searches = 25
+max_running_searches = 40
+search_timeout_min = 60
+search_timeout_max = 3600
+
+# Limites de mémoire
+max_mem_usage_mb = 8192
+
+# Cache
+summaryCacheMaxSize = 10485760
+
+[queue]
+# Taille des queues pour l'indexation massive
+maxSize = 10MB
+max Hot Idle Secs = 300
+
+# Queue pour l'indexation
+typingQueue = 10MB
+parsingQueue = 20MB
+mergeQueue = 30MB
+
+[ingest]
+# Pipeline configuration
+maxPipelineThreads = {{ splunk_indexer_performance.maxPipelineThreads | default(16) }}
+parallelIngestPipelines = {{ splunk_indexer_performance.parallelIngestPipelines | default(8) }}
+
+# Buffer sizes
+maxKBps = {{ splunk_indexer_performance.maxKBps | default(0) }}
+maxMB = {{ splunk_indexer_performance.maxMB | default(10240) }}
+
+# Threads
+maxSplunkThreadCount = {{ splunk_indexer_performance.maxSplunkThreadCount | default(32) }}
+
+# Limites pour ndjson
+MAX_SOURCETYPE_LENGTH = {{ splunk_ndjson_optimizations.MAX_SOURCETYPE_LENGTH | default(2048) }}
+TRUNCATE_MAX_LINE = {{ splunk_ndjson_optimizations.TRUNCATE_MAX_LINE | default(1048576) }}
+
+# Timeouts
+timeout_period = 300

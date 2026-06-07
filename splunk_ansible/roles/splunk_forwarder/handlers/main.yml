@@ -1,0 +1,15 @@
+---
+# =============================================================================
+# Handlers pour le rôle Universal Forwarder
+# =============================================================================
+
+- name: "Redémarrer Splunk Forwarder"
+  ansible.builtin.service:
+    name: splunkforwarder
+    state: restarted
+
+- name: "Recharger la configuration des outputs"
+  ansible.builtin.command: >
+    {{ splunk_forwarder_install_dir }}/bin/splunk reload outputs
+  become: yes
+  become_user: "{{ splunk_user }}"

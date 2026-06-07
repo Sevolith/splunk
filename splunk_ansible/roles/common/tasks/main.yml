@@ -1,0 +1,146 @@
+---
+# =============================================================================
+# Rôle Common - Tâches communes à tous les serveurs Splunk
+# =============================================================================
+
+- name: "Vérifier la compatibilité du système d'exploitation"
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family in ['RedHat', 'Debian']
+      - ansible_distribution in ['RedHat', 'CentOS', 'Ubuntu', 'Debian', 'Rocky', 'AlmaLinux']
+    msg: "OS non supporté par Splunk 9.0.3. Compatible avec: {{ splunk_compatible_os | join(', ') }}"
+
+- name: "Vérifier les ressources système minimales"
+  ansible.builtin.assert:
+    that:
+      - ansible_memtotal_mb >= 2048
+      - ansible_processor_vcpus >= 2
+      - ansible_facts['mounts'] | selectattr('mount', 'equalto', '/') | map(attribute='size_total') | first | int >= 50000000000  # 50 Go minimum
+    msg: "Ressources insuffisantes pour Splunk 9.0.3"
+  when: splunk_role != 'forwarder'
+
+- name: "Installer les paquets système requis"
+  ansible.builtin.package:
+    name: "{{ splunk_required_packages }}"
+    state: present
+
+- name: "Créer l'utilisateur et le groupe Splunk"
+  ansible.builtin.group:
+    name: "{{ splunk_group }}"
+    gid: "{{ splunk_gid }}"
+    state: present
+
+- name: "Créer l'utilisateur Splunk"
+  ansible.builtin.user:
+    name: "{{ splunk_user }}"
+    uid: "{{ splunk_uid }}"
+    group: "{{ splunk_group }}"
+    shell: /bin/bash
+    home: /home/{{ splunk_user }}
+    create_home: yes
+    state: present
+
+- name: "Configurer les limites système pour Splunk"
+  ansible.builtin.pam_limits:
+    domain: "{{ splunk_user }}"
+    limit_type: "-"
+    limit_item: nofile
+    value: "{{ splunk_ulimit_nofile }}"
+
+- name: "Configurer les limites système (nproc)"
+  ansible.builtin.pam_limits:
+    domain: "{{ splunk_user }}"
+    limit_type: soft
+    limit_item: nproc
+    value: "{{ splunk_ulimit_nproc }}"
+
+- name: "Configurer les limites système (memlock)"
+  ansible.builtin.pam_limits:
+    domain: "{{ splunk_user }}"
+    limit_type: "-"
+    limit_item: memlock
+    value: "{{ splunk_ulimit_memlock }}"
+
+- name: "Créer le répertoire d'installation Splunk"
+  ansible.builtin.file:
+    path: "{{ splunk_install_dir }}"
+    state: directory
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0755"
+
+- name: "Créer le répertoire pour les données Splunk"
+  ansible.builtin.file:
+    path: "/opt/splunk_data"
+    state: directory
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0755"
+
+- name: "Vérifier si Splunk est déjà installé"
+  ansible.builtin.stat:
+    path: "{{ splunk_home }}/bin/splunk"
+  register: splunk_installed
+
+- name: "Créer le répertoire local pour les packages"
+  ansible.builtin.file:
+    path: "{{ playbook_dir }}/packages"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  run_once: true
+  when: splunk_use_local_package
+
+- name: "Copier le package Splunk local vers le serveur cible"
+  ansible.builtin.copy:
+    src: "{{ splunk_local_package_path }}"
+    dest: "/tmp/{{ splunk_package_name }}.tgz"
+    mode: "0644"
+  when:
+    - not splunk_installed.stat.exists
+    - splunk_use_local_package
+  register: copy_result
+
+- name: "Extraire Splunk Enterprise"
+  ansible.builtin.unarchive:
+    src: "/tmp/{{ splunk_package_name }}.tgz"
+    dest: "{{ splunk_install_dir }}"
+    remote_src: yes
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    extra_opts: ["--strip-components=1"]
+  when: not splunk_installed.stat.exists
+
+- name: "Configurer les permissions sur Splunk"
+  ansible.builtin.file:
+    path: "{{ splunk_home }}"
+    state: directory
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0755"
+    recurse: yes
+  when: not splunk_installed.stat.exists
+
+- name: "Configurer le fichier splunk-launch.conf"
+  ansible.builtin.template:
+    src: "splunk-launch.conf.j2"
+    dest: "{{ splunk_home }}/etc/splunk-launch.conf"
+    owner: "{{ splunk_user }}"
+    group: "{{ splunk_group }}"
+    mode: "0644"
+
+- name: "Configurer le service Splunk (systemd)"
+  ansible.builtin.template:
+    src: "splunk.service.j2"
+    dest: "/etc/systemd/system/splunk.service"
+    mode: "0644"
+
+- name: "Recharger systemd"
+  ansible.builtin.systemd:
+    daemon_reload: yes
+
+- name: "Nettoyer le fichier temporaire"
+  ansible.builtin.file:
+    path: "/tmp/{{ splunk_package_name }}.tgz"
+    state: absent
+  when: copy_result is changed

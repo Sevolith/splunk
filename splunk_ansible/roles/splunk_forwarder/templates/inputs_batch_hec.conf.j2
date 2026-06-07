@@ -1,0 +1,78 @@
+# =============================================================================
+# Configuration inputs.conf pour Universal Forwarder - Mode BATCH + HEC
+# Envoi de lots de données ndjson via HTTP Event Collector
+# Splunk {{ splunk_forwarder_version }}
+# =============================================================================
+
+# =============================================================================
+# Mode BATCH: Lecture de fichiers en lots et envoi via HEC
+# =============================================================================
+
+{% for batch_input in splunk_forwarder_batch_inputs %}
+# Configuration batch pour {{ batch_input.path }}
+[batch://{{ batch_input.path }}]
+disabled = false
+index = {{ batch_input.index | default(splunk_main_index) }}
+sourcetype = {{ batch_input.sourcetype | default('ndjson') }}
+
+# Taille des lots
+batchMaxSize = {{ batch_input.batchMaxSize | default(1048576) }}
+batchMaxEvents = {{ batch_input.batchMaxEvents | default(1000) }}
+batchTimeout = {{ batch_input.batchTimeout | default(30) }}
+
+# Compression
+{% if batch_input.compression | default(true) %}
+enableCompressedInput = true
+compressionLevel = 6
+{% endif %}
+
+# Performance pour ndjson
+maxMatches = 10000
+followSymlinks = true
+
+# Filtres
+blacklist = (\.tmp$|\.swp$|\.lock$)
+whitelist = (\.ndjson$|\.json$)
+
+# ACK pour garantie de livraison
+{% if batch_input.useACK | default(true) %}
+useACK = true
+{% endif %}
+
+{% endfor %}
+
+# =============================================================================
+# HEC Direct: Envoi direct vers un endpoint HEC (alternatif)
+# =============================================================================
+# Cette section permet d'envoyer directement vers un HEC
+# Utile si vous avez un load balancer HEC dédié
+{% if splunk_forwarder_hec.enabled and splunk_forwarder_hec.use_dedicated_hec_lb %}
+
+[http://hec_batch]
+disabled = false
+uri = {% if splunk_forwarder_hec.hec_use_ssl %}https{% else %}http{% endif %}://{{ splunk_forwarder_hec.hec_load_balancer }}:{{ splunk_forwarder_hec.hec_port }}
+token = {{ splunk_forwarder_hec.hec_token }}
+index = {{ splunk_main_index }}
+sourcetype = ndjson
+useACK = true
+enableSSL = {{ splunk_forwarder_hec.hec_use_ssl | default(true) }}
+batchMaxSize = 1048576
+batchMaxEvents = 1000
+batchTimeout = 30
+
+{% endif %}
+
+# =============================================================================
+# Inputs désactivés (pour référence)
+# =============================================================================
+
+# Monitor (désactivé en mode batch)
+[monitor:///data/ndjson]
+disabled = true
+
+# TCP/UDP désactivés
+[TCP://9997]
+disabled = true
+
+[UDP://9998]
+disabled = true

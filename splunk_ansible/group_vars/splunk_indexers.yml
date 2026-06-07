@@ -1,0 +1,112 @@
+---
+# =============================================================================
+# Configuration des Indexers (20 serveurs) - Splunk 9.0.3
+# Capacité: >1To de ndjson par jour
+# =============================================================================
+
+# Mode cluster
+splunk_cluster_mode: "peer"
+splunk_cluster_name: "splunk_indexer_cluster"
+splunk_cluster_master: "{{ splunk_master_ip }}:8089"
+splunk_cluster_pass4SymmKey: "{{ vault_cluster_secret | default('MasterClusterSecretKey2024!') }}"
+
+# Configuration pour haute performance (>1To/jour)
+splunk_indexer_performance:
+  # Mémoire
+  splunk_java_memory: "-Xmx4096m -Xms2048m"
+  
+  # Threads pour l'indexation
+  maxSplunkThreadCount: 32
+  maxPipelineThreads: 16
+  
+  # Buffer sizes pour ndjson (format compressé)
+  maxKBps: 0  # Illimité
+  maxMB: 10240  # 10 Go par fichier
+  
+  # Parallel indexing
+  enableParallelIndexing: true
+  parallelIngestPipelines: 8
+  
+  # Compression
+  enableOnlineFsck: false
+  
+# Configuration des index pour ndjson
+splunk_indexes:
+  - name: "{{ splunk_main_index }}"
+    coldPath: "$SPLUNK_DB/{{ splunk_main_index }}/colddb"
+    homePath: "$SPLUNK_DB/{{ splunk_main_index }}/db"
+    thawedPath: "$SPLUNK_DB/{{ splunk_main_index }}/thaweddb"
+    maxTotalDataSizeMB: 1073741824  # 1To = 1024*1024 Mo
+    maxHotIdleSecs: 300
+    maxHotBuckets: 100
+    frozenTimePeriodInSecs: 31536000  # 1 an
+    serviceMetaPeriod: 25
+    enableRealTimeSearch: true
+    
+  - name: "_internal"
+    maxTotalDataSizeMB: 102400  # 100 Go
+    frozenTimePeriodInSecs: 7776000  # 90 jours
+    
+  - name: "_audit"
+    maxTotalDataSizeMB: 51200  # 50 Go
+    frozenTimePeriodInSecs: 2592000  # 30 jours
+
+# Réplication
+splunk_replication_factor: 3
+splunk_search_factor: 2
+
+# Configuration réseau optimisée
+splunk_indexer_network:
+  kvStorePort: 8191
+  replicationPort: 8080
+  maxConnectionsPerIP: 1000
+  connectionTimeout: 30
+  
+# TCP Inputs pour HEC
+splunk_hec_config:
+  enableSSL: true
+  useACK: true
+  ackTimeout: 300
+  maxConnections: 5000
+  maxThreads: 50
+  
+# Optimisation disque pour ndjson
+splunk_fsck:
+  enable: true
+  interval: 86400  # 1 fois par jour
+  
+# Ressources recommandées pour 50+ Go/jour/indexer
+splunk_indexer_resources:
+  min_cpu: 8
+  recommended_cpu: 16
+  min_ram_gb: 16
+  recommended_ram_gb: 32
+  min_disk_gb: 500
+  recommended_disk_gb: 1000
+  
+# Compatibilité Splunk 9.0.3
+splunk_indexer_compatible: true
+splunk_indexer_required_packages:
+  - "splunk-9.0.3-428847829776-linux-2.6-x86_64"
+
+# Features supportées
+splunk_indexer_features:
+  - "indexer_clustering"
+  - "distributed_search"
+  - "hec_collector"
+  - "metrics_collection"
+  - "index_replication"
+  - "searchable_snapshot"
+
+# Tuning pour traitement ndjson
+splunk_ndjson_optimizations:
+  # Buffer sizes
+  httpInputDataHandler_maxSize: 10485760  # 10 Mo
+  
+  # Parsing
+  MAX_SOURCETYPE_LENGTH: 2048
+  TRUNCATE_MAX_LINE: 1048576  # 1 Mo par ligne
+  
+  # Compression
+  enableCompressedInput: true
+  compressedInputBufferSize: 1048576

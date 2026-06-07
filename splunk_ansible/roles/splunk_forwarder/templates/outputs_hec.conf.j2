@@ -1,0 +1,85 @@
+# =============================================================================
+# Configuration outputs.conf pour Universal Forwarder - Mode BATCH + HEC
+# Splunk {{ splunk_forwarder_version }}
+# =============================================================================
+
+# =============================================================================
+# Configuration principale: Envoi vers le cluster d'indexeurs via HEC (port 8088)
+# =============================================================================
+
+[tcpout]
+defaultGroup = indexer_cluster
+useACK = {{ splunk_forwarder_outputs[0].useACK | default('true') }}
+
+# Groupe principal avec load balancing vers tous les indexers (HEC sur port 8088)
+[tcpout://indexer_cluster]
+{% for group in splunk_forwarder_server_groups %}
+{% for server in group.servers %}
+server = {{ server }},
+{% endfor %}
+{% endfor %}
+
+# Configuration pour le load balancing
+[tcpout-server://indexer_cluster]
+loadBalance = round-robin
+forceTimebasedAutoLB = false
+autoLBVolumeThreshold = 0.95
+
+# =============================================================================
+# Configuration HEC optimisée pour ndjson (>1To/jour)
+# =============================================================================
+
+# Queue pour HEC
+[queue]
+maxSize = {{ splunk_forwarder_ndjson.batchMaxSize | default(1048576) }}
+maxHotIdleSecs = 300
+persistentQueueSize = 100MB
+
+# Timeout pour HEC
+tcpSendTimeout = 600
+
+# =============================================================================
+# Configuration SSL pour HEC
+# =============================================================================
+
+[sslConfig]
+useClientCert = false
+
+# =============================================================================
+# Configuration HTTP pour HEC direct (si load balancer dédié)
+# =============================================================================
+
+{% if splunk_forwarder_hec.enabled and splunk_forwarder_hec.use_dedicated_hec_lb %}
+
+# HTTP Output pour envoi direct vers un load balancer HEC
+[httpout]
+defaultGroup = hec_lb
+useSSL = {{ splunk_forwarder_hec.hec_use_ssl | default(true) }}
+
+[httpout:hec_lb]
+server = {% if splunk_forwarder_hec.hec_use_ssl %}https{% else %}http{% endif %}://{{ splunk_forwarder_hec.hec_load_balancer }}:{{ splunk_forwarder_hec.hec_port }}
+token = {{ splunk_forwarder_hec.hec_token }}
+useACK = true
+
+{% endif %}
+
+# =============================================================================
+# Timeouts pour la communication
+# =============================================================================
+
+[timeouts]
+connectTimeout = {{ splunk_forwarder_network.connectTimeout | default(15) }}
+readTimeout = {{ splunk_forwarder_network.readTimeout | default(600) }}
+sendTimeout = {{ splunk_forwarder_network.sendTimeout | default(600) }}
+
+# =============================================================================
+# Configuration pour ndjson (>1To/jour)
+# =============================================================================
+
+# Compression
+[queue:hec]
+maxSize = 10MB
+persistentQueueSize = 200MB
+
+# Buffering pour gros volumes
+maxConnectionsPerIndexer = {{ splunk_forwarder_outputs[0].maxConnectionsPerIndexer | default(20) }}

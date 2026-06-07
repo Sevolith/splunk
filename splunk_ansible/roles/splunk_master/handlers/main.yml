@@ -1,0 +1,15 @@
+---
+# =============================================================================
+# Handlers pour le rôle Cluster Master
+# =============================================================================
+
+- name: "Redémarrer Splunk Master"
+  ansible.builtin.service:
+    name: splunk
+    state: restarted
+
+- name: "Recharger la configuration du cluster"
+  ansible.builtin.command: >
+    {{ splunk_home }}/bin/splunk reload cluster
+  become: yes
+  become_user: "{{ splunk_user }}"

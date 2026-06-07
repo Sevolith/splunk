@@ -1,0 +1,44 @@
+# =============================================================================
+# Configuration props.conf pour Universal Forwarder
+# Traitement des données ndjson
+# Splunk {{ splunk_forwarder_version }}
+# =============================================================================
+
+# Configuration pour le sourcetype ndjson
+[ndjson]
+# Parsing
+SHOULD_LINEMERGE = false
+TRUNCATE = 0
+MAX_TIMESTAMP_LOOKAHEAD = 32
+TIME_PREFIX = ^
+TIME_FORMAT = %Y-%m-%dT%H:%M:%S.%L%Z
+
+# Indexation
+INDEXED_EXTRACTIONS = json
+DATETIME_CONFIG = /etc/splunk/datetime.xml
+
+# Performance
+MAX_SOURCETYPE_LENGTH = 2048
+TRUNCATE_MAX_LINE = 1048576
+
+# JSON specific
+JSONFIELD_NAMES = true
+JSONMAXFIELDS = 1000
+JSONMAXDEPTH = 100
+
+# Segmentation pour les gros événements
+TRANSFORMS-json = break_json_events
+
+# Configuration pour la compression
+enableCompressedInput = true
+
+[json]
+# Configuration JSON
+INDEXED_EXTRACTIONS = json
+NO_BINARY_CHECK = 1
+
+# Transformation pour briser les gros fichiers ndjson
+[break_json_events]
+REGEX = \n\n
+DEST_KEY = _raw
+MV_ADD = true

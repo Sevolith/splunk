@@ -1,0 +1,97 @@
+---
+# =============================================================================
+# Variables Globales pour l'infrastructure Splunk 9.0.3
+# Capacité: >1To de ndjson par jour
+# =============================================================================
+
+# Version Splunk
+splunk_version: "9.0.3"
+splunk_build: "428847829776"
+splunk_package_name: "splunk-{{ splunk_version }}-{{ splunk_build }}-linux-2.6-x86_64"
+
+# URL de téléchargement officiel Splunk (désactivé si package local utilisé)
+splunk_download_url: "https://download.splunk.com/products/splunk/releases/{{ splunk_version }}/linux/{{ splunk_package_name }}.tgz"
+
+# Configuration pour l'utilisation d'un package local
+# Si splunk_use_local_package = true, le playbook utilisera le package local
+splunk_use_local_package: true
+splunk_local_package_path: "{{ playbook_dir }}/packages/{{ splunk_package_name }}.tgz"
+
+# Utilisateur et groupe Splunk
+splunk_user: "splunk"
+splunk_group: "splunk"
+splunk_uid: 1001
+splunk_gid: 1001
+
+# Dossiers d'installation
+splunk_install_dir: "/opt/splunk"
+splunk_home: "/opt/splunk"
+splunk_forwarder_install_dir: "/opt/splunkforwarder"
+
+# Ports Splunk
+splunk_management_port: 8089
+splunk_http_port: 8000
+splunk_hec_port: 8088
+splunk_hec_token: "{{ vault_splunk_hec_token | default('change-me-in-vault') }}"
+
+# Configuration réseau
+splunk_network_mask: "255.255.255.0"
+splunk_master_ip: "192.168.1.10"
+splunk_search_head_ip: "192.168.1.60"
+
+# Index principal pour ndjson
+splunk_main_index: "main_ndjson"
+splunk_hot_warm_cold_arch: true
+
+# Configuration pour >1To/jour
+# Taille estimée par indexer: 50-100 Go/jour, donc 20 indexers = 1-2 To/jour
+splunk_daily_volume_gb: 1024
+splunk_retention_days_hot: 30
+splunk_retention_days_warm: 60
+splunk_retention_days_cold: 365
+
+# Ressources système minimales requises
+splunk_min_cpu_indexer: 8
+splunk_min_ram_indexer_gb: 16
+splunk_min_disk_indexer_gb: 500
+
+# Variables de compatibilité Splunk 9.0.3
+splunk_compatible_os:
+  - "RedHat-7"
+  - "RedHat-8"
+  - "RedHat-9"
+  - "CentOS-7"
+  - "CentOS-8"
+  - "Ubuntu-20.04"
+  - "Ubuntu-22.04"
+  - "Debian-10"
+  - "Debian-11"
+
+splunk_required_packages:
+  - "tar"
+  - "gzip"
+  - "glibc"
+  - "libstdc++"
+  - "libgcc"
+  - "openssl"
+  - "passwd"
+
+# Proxy configuration (désactivé par défaut)
+splunk_proxy_enabled: false
+splunk_proxy_http: ""
+splunk_proxy_https: ""
+
+# Sécurité
+splunk_admin_password: "{{ vault_splunk_admin_password | default('SplunkAdmin2024!') }}"
+splunk_enable_ssl: true
+splunk_ssl_cert: "/opt/splunk/etc/auth/splunkweb/cert.pem"
+splunk_ssl_key: "/opt/splunk/etc/auth/splunkweb/key.pem"
+
+# Performance tuning
+splunk_ulimit_nofile: 65536
+splunk_ulimit_nproc: 8192
+splunk_ulimit_memlock: -1
+
+# Variables pour le monitoring
+splunk_monitoring_console_enabled: true
+splunk_metrics_enabled: true

@@ -1,0 +1,45 @@
+# =============================================================================
+# Configuration outputs.conf pour Universal Forwarder
+# Envoi vers le cluster d'indexeurs (20 serveurs)
+# Splunk {{ splunk_forwarder_version }}
+# =============================================================================
+
+[tcpout]
+defaultGroup = indexer_cluster
+useACK = {{ splunk_forwarder_outputs[0].useACK | default('true') }}
+
+# Groupe principal avec load balancing vers tous les indexers
+[tcpout://indexer_cluster]
+server = {% for group in splunk_forwarder_server_groups %}{% for server in group.servers %}{{ server }},{% endfor %}{% endfor %}
+
+# Configuration des sous-groupes pour mieux répartir la charge
+{% for group in splunk_forwarder_server_groups %}
+[tcpout://{{ group.name }}]
+server = {% for server in group.servers %}{{ server }},{% endfor %}
+useACK = true
+disabled = false
+{% endfor %}
+
+# Configuration pour le load balancing
+[tcpout-server://indexer_cluster]
+loadBalance = round-robin
+forceTimebasedAutoLB = false
+autoLBVolumeThreshold = 0.95
+
+# Configuration SSL
+[sslConfig]
+useClientCert = false
+
+# Timeouts
+[timeouts]
+connectTimeout = {{ splunk_forwarder_network.connectTimeout | default(15) }}
+readTimeout = {{ splunk_forwarder_network.readTimeout | default(600) }}
+sendTimeout = {{ splunk_forwarder_network.sendTimeout | default(600) }}
+
+# Configuration pour ndjson (>1To/jour)
+[queue]
+maxSize = {{ splunk_forwarder_ndjson.batchMaxSize | default(1048576) }}
+maxHotIdleSecs = 300
+
+# Persistent queue pour éviter la perte de données
+persistentQueueSize = 100MB
